@@ -10,6 +10,11 @@ from printarr.config import Config
 from printarr.processor import ProcessResult
 from printarr.queueworker import STAGING_DIRNAME, QueueWorker
 
+# Queue "protocol" values. Lidarr reports the protocol's class name; "torrent"
+# and "usenet" are the older enum form (#5).
+TORRENT_PROTOCOLS = ["torrent", "TorrentDownloadProtocol"]
+USENET_PROTOCOLS = ["usenet", "UsenetDownloadProtocol"]
+
 
 class FakeLidarr:
     """Just enough of LidarrClient for the queue flow."""
@@ -106,9 +111,10 @@ def no_settle(monkeypatch):
 
 
 class TestSeedingSafe:
-    def test_torrent_is_processed_on_a_copy(self, tmp_path, no_settle):
+    @pytest.mark.parametrize("protocol", TORRENT_PROTOCOLS)
+    def test_torrent_is_processed_on_a_copy(self, tmp_path, no_settle, protocol):
         folder = _download(tmp_path)
-        worker, lidarr, processor = _worker(tmp_path, [_record(folder)])
+        worker, lidarr, processor = _worker(tmp_path, [_record(folder, protocol=protocol)])
 
         outcomes = worker.run_once()
 
@@ -149,9 +155,10 @@ class TestSeedingSafe:
         assert (folder / "01 - a.flac").read_bytes() == b"ORIGINAL-A"
         assert not staged.exists()
 
-    def test_usenet_is_processed_in_place(self, tmp_path, no_settle):
+    @pytest.mark.parametrize("protocol", USENET_PROTOCOLS)
+    def test_usenet_is_processed_in_place(self, tmp_path, no_settle, protocol):
         folder = _download(tmp_path)
-        worker, lidarr, processor = _worker(tmp_path, [_record(folder, protocol="usenet")])
+        worker, lidarr, processor = _worker(tmp_path, [_record(folder, protocol=protocol)])
 
         worker.run_once()
 
@@ -161,9 +168,21 @@ class TestSeedingSafe:
         assert lidarr.scans[0]["path"] == str(folder)
         assert lidarr.scans[0]["import_mode"] == "auto"
 
-    def test_protection_can_be_switched_off(self, tmp_path, no_settle):
+    def test_missing_protocol_is_processed_in_place(self, tmp_path, no_settle):
         folder = _download(tmp_path)
-        worker, lidarr, processor = _worker(tmp_path, [_record(folder)],
+        record = _record(folder)
+        del record["protocol"]
+        worker, lidarr, processor = _worker(tmp_path, [record])
+
+        worker.run_once()
+
+        assert processor.folders == [folder]
+        assert not (tmp_path / "downloads" / STAGING_DIRNAME).exists()
+
+    @pytest.mark.parametrize("protocol", TORRENT_PROTOCOLS)
+    def test_protection_can_be_switched_off(self, tmp_path, no_settle, protocol):
+        folder = _download(tmp_path)
+        worker, lidarr, processor = _worker(tmp_path, [_record(folder, protocol=protocol)],
                                             protect_torrents=False)
 
         worker.run_once()
@@ -172,9 +191,11 @@ class TestSeedingSafe:
         assert (folder / "01 - a.flac").read_bytes() == b"ORIGINAL-A+TAGS"
         assert not (tmp_path / "downloads" / STAGING_DIRNAME).exists()
 
-    def test_dry_run_never_copies(self, tmp_path, no_settle):
+    @pytest.mark.parametrize("protocol", TORRENT_PROTOCOLS)
+    def test_dry_run_never_copies(self, tmp_path, no_settle, protocol):
         folder = _download(tmp_path)
-        worker, lidarr, processor = _worker(tmp_path, [_record(folder)], dry_run=True)
+        worker, lidarr, processor = _worker(tmp_path, [_record(folder, protocol=protocol)],
+                                            dry_run=True)
 
         worker.run_once()
 

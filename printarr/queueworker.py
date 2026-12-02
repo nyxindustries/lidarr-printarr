@@ -294,7 +294,10 @@ class QueueWorker:
         files corrupts the seed, so they are processed on a copy instead."""
         if not self.config.queue.protect_torrents or self.config.general.dry_run:
             return False
-        return str(record.get("protocol") or "").lower() == "torrent"
+        # Lidarr reports the protocol's class name ("TorrentDownloadProtocol");
+        # "torrent" is the older enum form
+        protocol = str(record.get("protocol") or "").lower()
+        return protocol in ("torrent", "torrentdownloadprotocol")
 
     def _staging_root(self, local_path: Path) -> Path:
         configured = self.config.queue.staging_dir
