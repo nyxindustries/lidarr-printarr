@@ -28,10 +28,10 @@ env:
 
 jobs:
   docker:
-    # Org self-hosted runner (zelos/Unraid). Needs Docker only: the version
-    # check uses sed and the release creation runs on the runner's bundled
-    # Node — no Python, gh CLI or sudo required on the host.
-    runs-on: [self-hosted, unraid]
+    # GitHub-hosted runner (free for public repos; Docker is preinstalled).
+    # The arm64 image is built under QEMU emulation, and build layers are
+    # cached in the GitHub Actions cache (type=gha).
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 

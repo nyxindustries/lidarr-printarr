@@ -7,13 +7,12 @@ on:
 
 jobs:
   test:
-    # Org self-hosted runner (zelos, Unraid). The runner is itself a container
-    # talking to the host Docker via docker.sock, so `container:` jobs break:
-    # the runner's externals path does not exist on the host and the job
-    # container gets no Node runtime. Instead, tests run via an explicit
-    # `docker run` on the workspace — its path is identity-mapped between the
-    # runner container and the host, so that mount resolves correctly.
-    runs-on: [self-hosted, unraid]
+    # GitHub-hosted runner: free for public repos, and every job gets a fresh
+    # VM, so pull requests from forks never run on our own hardware.
+    # Tests run in the official python:<ver>-slim image via `docker run`, so
+    # they get the same Debian packages (fpcalc from libchromaprint-tools) as
+    # the published image, which is built FROM python:3.12-slim.
+    runs-on: ubuntu-latest
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
